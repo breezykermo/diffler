@@ -16,6 +16,7 @@ pub enum TransientKind {
     Fetch,
     Stash,
     Change,
+    Bookmark,
     Worktree,
     PrFilter,
 }
@@ -34,6 +35,7 @@ impl TransientKind {
             Self::Fetch => "fetch",
             Self::Stash => "stash",
             Self::Change => "change",
+            Self::Bookmark => "bookmark",
             // `[keys.worktrees]` is already the worktree screen's keymap
             Self::Worktree => "worktree_menu",
             Self::PrFilter => "pr_filter",
@@ -51,12 +53,13 @@ impl TransientKind {
             Self::Fetch => "Fetch",
             Self::Stash => "Stash",
             Self::Change => "Change",
+            Self::Bookmark => "Bookmark",
             Self::Worktree => "Worktree",
             Self::PrFilter => "Filter pull requests",
         }
     }
 
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Commit,
         Self::Branch,
         Self::Diff,
@@ -66,6 +69,7 @@ impl TransientKind {
         Self::Fetch,
         Self::Stash,
         Self::Change,
+        Self::Bookmark,
         Self::Worktree,
         Self::PrFilter,
     ];
@@ -250,6 +254,25 @@ const CHANGE_GROUPS: &[DefaultGroup] = &[
     ),
 ];
 
+const BOOKMARK_GROUPS: &[DefaultGroup] = &[(
+    "Bookmark on this commit",
+    &[
+        (
+            "bookmark_apply",
+            "a",
+            Action::BookmarkApply,
+            "Apply an existing bookmark",
+        ),
+        ("bookmark_new", "n", Action::BookmarkNew, "New bookmark"),
+        (
+            "branch_delete",
+            "D",
+            Action::BranchDelete,
+            "Delete a bookmark",
+        ),
+    ],
+)];
+
 /// The presets swap one for another; the toggles narrow whichever is on.
 const PR_FILTER_GROUPS: &[DefaultGroup] = &[
     (
@@ -298,6 +321,7 @@ impl TransientKind {
             Self::Stash => STASH_GROUPS,
             Self::Fetch => FETCH_GROUPS,
             Self::Change => CHANGE_GROUPS,
+            Self::Bookmark => BOOKMARK_GROUPS,
             Self::Worktree => WORKTREE_GROUPS,
             Self::PrFilter => PR_FILTER_GROUPS,
         }

@@ -171,6 +171,25 @@ fn create_branch_labels_the_current_change() {
 }
 
 #[test]
+fn set_bookmark_creates_moves_and_moves_backwards() {
+    let fx = JjFixture::new();
+    fx.write("a.txt", "one\n");
+    fx.jj(&["commit", "--message=first"]);
+    let first = vcs(&fx).resolve("@-").expect("first");
+    fx.write("a.txt", "two\n");
+    fx.jj(&["commit", "--message=second"]);
+    let second = vcs(&fx).resolve("@-").expect("second");
+    assert_ne!(first, second);
+
+    vcs(&fx).set_bookmark("feat", &first).expect("create");
+    assert_eq!(vcs(&fx).resolve("feat").expect("feat"), first);
+    vcs(&fx).set_bookmark("feat", &second).expect("forward");
+    assert_eq!(vcs(&fx).resolve("feat").expect("feat"), second);
+    vcs(&fx).set_bookmark("feat", &first).expect("backwards");
+    assert_eq!(vcs(&fx).resolve("feat").expect("feat"), first);
+}
+
+#[test]
 fn create_branch_that_already_exists_is_rejected() {
     let fx = JjFixture::new();
     assert!(matches!(

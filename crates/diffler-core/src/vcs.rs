@@ -465,6 +465,10 @@ pub trait Vcs: Send {
     /// index into the new tree; false keeps HEAD's tree (a pure reword).
     fn amend(&self, message: Option<&str>, use_index: bool) -> Result<String, VcsError>;
     fn create_branch(&self, name: &str, checkout: bool) -> Result<(), VcsError>;
+    /// Point bookmark `name` at `rev`, creating it when absent (jj only).
+    fn set_bookmark(&self, _name: &str, _rev: &str) -> Result<(), VcsError> {
+        Err(VcsError::Rejected(JJ_ONLY.into()))
+    }
     /// Refused for the currently checked-out branch.
     fn delete_branch(&self, name: &str) -> Result<(), VcsError>;
     fn checkout(&self, name: &str) -> Result<(), VcsError>;

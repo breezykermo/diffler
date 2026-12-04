@@ -95,6 +95,8 @@ pub enum Action {
     ChangeSquash,
     LogSquash,
     ChangeAbandon,
+    BookmarkApply,
+    BookmarkNew,
     ChangeUndo,
     ChangeRedo,
     NextHunk,
@@ -256,6 +258,8 @@ impl Action {
             Self::ChangeSquash => "change_squash",
             Self::LogSquash => "log_squash",
             Self::ChangeAbandon => "change_abandon",
+            Self::BookmarkApply => "bookmark_apply",
+            Self::BookmarkNew => "bookmark_new",
             Self::ChangeUndo => "change_undo",
             Self::ChangeRedo => "change_redo",
             Self::NextHunk => "next_hunk",
@@ -417,6 +421,8 @@ impl Action {
             Self::ChangeSquash => "squash this change into its parent",
             Self::LogSquash => "squash into the parent, or a selection into its oldest commit",
             Self::ChangeAbandon => "abandon this change",
+            Self::BookmarkApply => "move an existing bookmark here",
+            Self::BookmarkNew => "create a bookmark here",
             Self::ChangeUndo => "undo the last jj operation",
             Self::ChangeRedo => "redo the last undone jj operation",
             Self::NextHunk => "go to the next hunk",
@@ -492,7 +498,7 @@ impl Action {
         }
     }
 
-    pub(crate) const ALL: [Self; 152] = [
+    pub(crate) const ALL: [Self; 154] = [
         Self::CenterCursor,
         Self::CursorTop,
         Self::CursorBottom,
@@ -590,6 +596,8 @@ impl Action {
         Self::ChangeSquash,
         Self::LogSquash,
         Self::ChangeAbandon,
+        Self::BookmarkApply,
+        Self::BookmarkNew,
         Self::ChangeUndo,
         Self::ChangeRedo,
         Self::NextHunk,
@@ -743,7 +751,8 @@ const STATUS_PREFIXES: &[(&str, TransientKind)] = &[
     ("w", TransientKind::Worktree),
 ];
 
-const LOG_PREFIXES: &[(&str, TransientKind)] = &[("c", TransientKind::Change)];
+const LOG_PREFIXES: &[(&str, TransientKind)] =
+    &[("c", TransientKind::Change), ("b", TransientKind::Bookmark)];
 
 const PRS_PREFIXES: &[(&str, TransientKind)] = &[("f", TransientKind::PrFilter)];
 

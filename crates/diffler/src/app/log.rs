@@ -6,7 +6,7 @@ use diffler_core::vcs::{LogEntry, VcsError};
 
 use super::file::{FileHistory, HistoryNext, HistoryRequest};
 use super::rowsel::{RowSelect, RowText};
-use super::{App, Screen};
+use super::{App, BranchAction, InputOp, Screen};
 use crate::keymap::Action;
 
 /// How much history one log screen loads (neogit's default max-count).
@@ -230,6 +230,14 @@ impl App {
             self.push();
             return;
         }
+        if matches!(action, Action::BookmarkApply | Action::BookmarkNew) {
+            self.bookmark_here(action);
+            return;
+        }
+        if action == Action::BranchDelete {
+            self.open_branch_list(BranchAction::Delete);
+            return;
+        }
         let half = self.log_page(false);
         let full = self.log_page(true);
         let Some(log) = self.log.as_mut() else {
@@ -261,6 +269,32 @@ impl App {
             other => {
                 self.info(format!("{} does nothing on this screen", other.name()));
             }
+        }
+    }
+
+    /// Bookmark verbs act on the commit under the cursor.
+    fn bookmark_here(&mut self, action: Action) {
+        if self.review.vcs.has_index() {
+            self.error(diffler_core::vcs::JJ_ONLY);
+            return;
+        }
+        let Some((rev, label)) = self
+            .log
+            .as_ref()
+            .and_then(|log| log.entries.get(log.cursor))
+            .map(|entry| (entry.oid.clone(), entry.short_id().to_owned()))
+        else {
+            self.info("move to a commit to act on it");
+            return;
+        };
+        if action == Action::BookmarkApply {
+            self.open_branch_list(BranchAction::SetHere { rev, label });
+        } else {
+            self.open_input(
+                format!("New bookmark on {label}"),
+                String::new(),
+                InputOp::SetBookmark { rev, label },
+            );
         }
     }
 

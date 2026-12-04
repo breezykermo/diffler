@@ -179,6 +179,33 @@ mod tests {
     }
 
     #[test]
+    fn bookmark_new_from_the_log_points_at_the_commit_under_the_cursor() {
+        let fixture = jj_fixture();
+        fixture.write("todo.md", "- [x] review\n");
+        jj(&fixture.root, &["commit", "--message=finish review"]);
+        let mut app = App::new(fixture.review(), LoadedConfig::default());
+        app.handle(key('l'));
+        app.handle(key('l'));
+        assert_eq!(app.screen(), Screen::Log);
+        app.handle(key('j'));
+        app.handle(key('b'));
+        assert_eq!(app.transient.map(|t| t.kind), Some(TransientKind::Bookmark));
+        app.handle(key('n'));
+        assert!(
+            matches!(app.modal, Some(Modal::Input { .. })),
+            "{:?}",
+            app.modal
+        );
+        type_text(&mut app, "topic\n");
+        app.settle_refresh();
+        let at_bookmark = jj(
+            &fixture.root,
+            &["log", "-r", "topic", "--no-graph", "-T", "description"],
+        );
+        assert_eq!(at_bookmark.trim(), "finish review");
+    }
+
+    #[test]
     fn abandon_from_the_log_asks_then_drops_the_commit_under_the_cursor() {
         let fixture = jj_fixture();
         fixture.write("todo.md", "- [x] review\n");

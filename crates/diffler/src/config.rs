@@ -308,6 +308,7 @@ pub struct KeysConfig {
     pub fetch: BTreeMap<String, String>,
     pub stash: BTreeMap<String, String>,
     pub change: BTreeMap<String, String>,
+    pub bookmark: BTreeMap<String, String>,
     pub worktree_menu: BTreeMap<String, String>,
     pub pr_filter: BTreeMap<String, String>,
 }
@@ -324,6 +325,7 @@ impl KeysConfig {
             crate::transient::TransientKind::Fetch => &self.fetch,
             crate::transient::TransientKind::Stash => &self.stash,
             crate::transient::TransientKind::Change => &self.change,
+            crate::transient::TransientKind::Bookmark => &self.bookmark,
             crate::transient::TransientKind::Worktree => &self.worktree_menu,
             crate::transient::TransientKind::PrFilter => &self.pr_filter,
         }
@@ -944,6 +946,7 @@ fn apply_layer(
         (layer.keys.fetch, &mut config.keys.fetch, "fetch"),
         (layer.keys.stash, &mut config.keys.stash, "stash"),
         (layer.keys.change, &mut config.keys.change, "change"),
+        (layer.keys.bookmark, &mut config.keys.bookmark, "bookmark"),
         (
             layer.keys.worktree_menu,
             &mut config.keys.worktree_menu,

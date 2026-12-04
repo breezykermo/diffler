@@ -410,6 +410,7 @@ fn fuzzy_modal(app: &App) -> Option<popup::FuzzyModal> {
                 BranchAction::Checkout => "Checkout branch",
                 BranchAction::Delete => "Delete branch",
                 BranchAction::Worktree => "Check out in a new worktree",
+                BranchAction::SetHere { .. } => "Move bookmark here",
             };
             let labels: Vec<String> = branches
                 .iter()

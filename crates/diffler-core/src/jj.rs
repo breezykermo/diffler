@@ -1067,6 +1067,20 @@ impl Vcs for JjVcs {
         Ok(())
     }
 
+    fn set_bookmark(&self, name: &str, rev: &str) -> Result<(), VcsError> {
+        let target = self.target(rev)?;
+        self.run(&[
+            "bookmark",
+            "set",
+            "--allow-backwards",
+            "-r",
+            &target,
+            "--",
+            name,
+        ])?;
+        Ok(())
+    }
+
     /// `exact:`, since jj reads a bare name as a glob.
     fn delete_branch(&self, name: &str) -> Result<(), VcsError> {
         self.run(&[

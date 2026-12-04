@@ -393,6 +393,7 @@ impl App {
                     format!("described {label}"),
                 );
             }
+            InputOp::SetBookmark { rev, label } => self.set_bookmark(body, &rev, &label),
             InputOp::WorktreeBranch => self.add_worktree(body, true),
             InputOp::PrFilter(field) => self.submit_pr_filter(field, body),
             InputOp::Comment(kind) => self.apply_comment(*kind, body),
@@ -779,7 +780,7 @@ impl App {
         else {
             return;
         };
-        let action = *action;
+        let action = action.clone();
         let Some(name) = selected(list, branches).map(|b| b.name.clone()) else {
             return;
         };
@@ -788,12 +789,22 @@ impl App {
         match action {
             BranchAction::Checkout => self.checkout_branch(&name),
             BranchAction::Worktree => self.add_worktree(&name, false),
+            BranchAction::SetHere { rev, label } => self.set_bookmark(&name, &rev, &label),
             BranchAction::Delete => {
                 self.modal = Some(Modal::Confirm {
                     message: format!("Delete branch {name}?"),
                     on_confirm: PendingOp::DeleteBranch(name),
                 });
             }
+        }
+    }
+
+    /// Point bookmark `name` at `rev`, then reload so the log shows it.
+    pub(super) fn set_bookmark(&mut self, name: &str, rev: &str, label: &str) {
+        self.message = None;
+        self.vcs_op(|vcs| vcs.set_bookmark(name, rev));
+        if self.message.is_none() {
+            self.info(format!("moved {name} to {label}"));
         }
     }
 

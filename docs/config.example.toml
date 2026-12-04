@@ -227,6 +227,7 @@
 # open_file_picker = "gf"
 # refresh = "<c-r>"
 # change = "c"             # prefix: jj verbs on the commit under the cursor
+# bookmark = "b"           # prefix: bookmark the commit under the cursor
 
 # The whole-file view, reached with the file picker or by blaming a file.
 [keys.file]
@@ -375,6 +376,11 @@
 # checkout = "b"
 # remove = "D"
 # list = "l"
+
+[keys.bookmark]
+# bookmark_apply = "a"     # move an existing bookmark onto the commit (jj only)
+# bookmark_new = "n"       # create a bookmark on the commit (jj only)
+# branch_delete = "D"
 
 [keys.change]
 # jj only

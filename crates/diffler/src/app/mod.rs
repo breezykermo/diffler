@@ -200,6 +200,11 @@ pub enum InputOp {
         rev: String,
         label: String,
     },
+    /// A new bookmark on `rev`; `label` names it in the report.
+    SetBookmark {
+        rev: String,
+        label: String,
+    },
     /// A new branch, checked out in a new worktree.
     WorktreeBranch,
     /// A comment written, edited or answered in the file viewer.
@@ -208,9 +213,14 @@ pub enum InputOp {
 }
 
 /// What selecting a branch in the branch list does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BranchAction {
     Checkout,
+    /// Move the chosen bookmark onto `rev`; `label` names it in the report.
+    SetHere {
+        rev: String,
+        label: String,
+    },
     Delete,
     /// Check it out in a new worktree.
     Worktree,
@@ -415,6 +425,7 @@ struct Transients {
     fetch: Transient,
     stash: Transient,
     change: Transient,
+    bookmark: Transient,
     worktree: Transient,
     pr_filter: Transient,
 }
@@ -431,6 +442,7 @@ impl Transients {
             TransientKind::Fetch => &self.fetch,
             TransientKind::Stash => &self.stash,
             TransientKind::Change => &self.change,
+            TransientKind::Bookmark => &self.bookmark,
             TransientKind::Worktree => &self.worktree,
             TransientKind::PrFilter => &self.pr_filter,
         }
@@ -607,6 +619,7 @@ fn build_transients(
         fetch: build(TransientKind::Fetch),
         stash: build(TransientKind::Stash),
         change: build(TransientKind::Change),
+        bookmark: build(TransientKind::Bookmark),
         worktree: build(TransientKind::Worktree),
         pr_filter: build(TransientKind::PrFilter),
     }

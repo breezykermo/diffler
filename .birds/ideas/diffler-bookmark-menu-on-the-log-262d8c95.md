@@ -8,7 +8,8 @@ labels:
 - feat-log-bookmarks
 deps:
 - blocked-by:diffler-pull-and-push-from-the-log-8f86b3a2
-closed: false
+closed: true
+closed-at: 2026-12-04T15:50:01+01:00
 ---
 ## Goal
 
