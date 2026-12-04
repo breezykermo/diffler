@@ -212,7 +212,18 @@ impl Workspace {
             .git_dir()
             .unwrap_or_else(|_| app.review.repo_root.join(".git"));
         // without a watcher the app falls back to periodic polling
-        let watcher = crate::watch::spawn_watcher(&app.review.repo_root, &git_dir, tx.clone()).ok();
+        // a secondary jj workspace's operations land in the main repo
+        let external_op_heads = diffler_core::jj::jj_repo_dir(&app.review.repo_root)
+            .ok()
+            .map(|dir| dir.join("op_heads"))
+            .filter(|dir| !dir.starts_with(&app.review.repo_root));
+        let watcher = crate::watch::spawn_watcher(
+            &app.review.repo_root,
+            &git_dir,
+            external_op_heads.as_deref(),
+            tx.clone(),
+        )
+        .ok();
         app.watcher_healthy = watcher.as_ref().map(|handle| handle.healthy.clone());
         if let Some(port) = self.mcp_port {
             publish_endpoint(&mut app, port);

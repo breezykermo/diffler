@@ -8,7 +8,8 @@ labels:
 - feat-diffler-jj-home
 deps:
 - blocked-by:diffler-log-squash-mode-6ee0d89b
-closed: false
+closed: true
+closed-at: 2026-12-04T12:23:25+01:00
 ---
 ## Goal
 

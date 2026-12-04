@@ -1029,7 +1029,7 @@ fn a_repo_without_git_lists_jjs_bookmarks_as_branches_and_log_refs() {
 }
 
 #[test]
-fn a_secondary_workspace_names_the_main_one() {
+fn a_secondary_workspace_opens_on_its_own_working_copy() {
     let fx = JjStoreFixture::new();
     let workspace = fx.root().join("second");
     fx.jj(&[
@@ -1038,10 +1038,13 @@ fn a_secondary_workspace_names_the_main_one() {
         "--name=second",
         workspace.to_str().expect("utf-8 path"),
     ]);
-    let Err(VcsError::Rejected(message)) = JjVcs::open(&workspace) else {
-        panic!("a secondary workspace must be refused");
-    };
-    assert!(message.contains("main jj workspace"), "{message}");
+    fx.write("main-only.txt", "main\n");
+    std::fs::write(workspace.join("only-here.txt"), "second\n").expect("write");
+    let vcs = JjVcs::open(&workspace).expect("a secondary workspace opens");
+    let model = vcs.working_tree_diff().expect("diff");
+    let files: Vec<&str> = model.files.iter().map(|f| f.path.as_str()).collect();
+    assert!(files.contains(&"only-here.txt"), "{files:?}");
+    assert!(!files.contains(&"main-only.txt"), "{files:?}");
 }
 
 #[test]

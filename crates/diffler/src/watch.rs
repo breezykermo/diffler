@@ -24,12 +24,14 @@ pub struct WatcherHandle {
 pub fn spawn_watcher(
     repo_root: &Path,
     git_dir: &Path,
+    external_op_heads: Option<&Path>,
     tx: UnboundedSender<AppEvent>,
 ) -> notify::Result<WatcherHandle> {
     let healthy = Arc::new(AtomicBool::new(true));
     let flag = Arc::clone(&healthy);
     let root = repo_root.to_path_buf();
     let metadata_dir = git_dir.to_path_buf();
+    let op_heads = external_op_heads.map(Path::to_path_buf);
     let handler = move |result: DebounceEventResult| match result {
         Ok(events) => {
             let hit = events.iter().any(|event| {
@@ -37,7 +39,7 @@ pub fn spawn_watcher(
                     && event
                         .paths
                         .iter()
-                        .any(|path| relevant(path, &root, &metadata_dir))
+                        .any(|path| relevant(path, &root, &metadata_dir, op_heads.as_deref()))
             });
             if hit {
                 let _ = tx.send(AppEvent::RepoChanged);
@@ -60,6 +62,10 @@ pub fn spawn_watcher(
     if !git_dir.starts_with(repo_root) {
         let _ = debouncer.watch(git_dir, RecursiveMode::Recursive);
     }
+    // a secondary jj workspace's operations land in the main repo
+    if let Some(op_heads) = external_op_heads {
+        let _ = debouncer.watch(op_heads, RecursiveMode::Recursive);
+    }
     Ok(WatcherHandle {
         healthy,
         _debouncer: debouncer,
@@ -69,10 +75,23 @@ pub fn spawn_watcher(
 /// We filter `.diffler/`, git's lockfiles and object database, and `.jj/`,
 /// which every jj command rewrites, except `.jj/repo/op_heads`, where each
 /// operation lands and a repo with no `.git` has no other signal. Project
-/// lockfiles stay relevant.
-fn relevant(path: &Path, repo_root: &Path, git_dir: &Path) -> bool {
+/// lockfiles stay relevant. `external_op_heads` is a secondary workspace's
+/// main-repo `op_heads`, which lies outside the root.
+fn relevant(
+    path: &Path,
+    repo_root: &Path,
+    git_dir: &Path,
+    external_op_heads: Option<&Path>,
+) -> bool {
+    if external_op_heads.is_some_and(|dir| path.starts_with(dir)) {
+        return true;
+    }
     if let Ok(rel) = path.strip_prefix(git_dir) {
         return !(is_lockfile(path) || rel.starts_with("objects"));
+    }
+    // outside the root, only the main repo's op_heads is watched on purpose
+    if external_op_heads.is_some() && !path.starts_with(repo_root) {
+        return false;
     }
     let rel = path.strip_prefix(repo_root).unwrap_or(path);
     if rel.starts_with(".jj/repo/op_heads") {
@@ -96,7 +115,7 @@ mod tests {
     /// `relevant` for a plain repo layout: gitdir at `<root>/.git`.
     fn relevant_in(root: &str, rel: &str) -> bool {
         let root = Path::new(root);
-        relevant(&root.join(rel), root, &root.join(".git"))
+        relevant(&root.join(rel), root, &root.join(".git"), None)
     }
 
     #[test]
@@ -133,10 +152,31 @@ mod tests {
         assert!(relevant(
             &root.join(".jj/repo/op_heads/heads/abc123"),
             root,
-            &store
+            &store,
+            None
         ));
-        assert!(relevant(&store.join("refs/heads/topic"), root, &store));
-        assert!(!relevant(&store.join("objects/ab/cdef"), root, &store));
+        assert!(relevant(
+            &store.join("refs/heads/topic"),
+            root,
+            &store,
+            None
+        ));
+        assert!(!relevant(
+            &store.join("objects/ab/cdef"),
+            root,
+            &store,
+            None
+        ));
+    }
+
+    #[test]
+    fn a_secondary_workspace_watches_the_main_repos_op_heads() {
+        let root = Path::new("/second");
+        let git = Path::new("/main/.git");
+        let op_heads = Path::new("/main/.jj/repo/op_heads");
+        let at = |path: &str| relevant(Path::new(path), root, git, Some(op_heads));
+        assert!(at("/main/.jj/repo/op_heads/heads/abc123"));
+        assert!(!at("/main/.jj/repo/op_store/operations/abc123"));
     }
 
     #[test]
@@ -171,6 +211,7 @@ mod tests {
             Path::new("/elsewhere/src/a.rs"),
             Path::new("/repo"),
             Path::new("/repo/.git"),
+            None,
         ));
     }
 
@@ -178,25 +219,36 @@ mod tests {
     fn external_gitdir_metadata_events_pass_through() {
         let root = Path::new("/checkouts/wt");
         let gitdir = Path::new("/main/.git/worktrees/wt");
-        assert!(relevant(&gitdir.join("HEAD"), root, gitdir));
-        assert!(relevant(&gitdir.join("index"), root, gitdir));
-        assert!(relevant(&gitdir.join("refs/heads/topic"), root, gitdir));
+        assert!(relevant(&gitdir.join("HEAD"), root, gitdir, None));
+        assert!(relevant(&gitdir.join("index"), root, gitdir, None));
+        assert!(relevant(
+            &gitdir.join("refs/heads/topic"),
+            root,
+            gitdir,
+            None
+        ));
     }
 
     #[test]
     fn external_gitdir_lockfiles_and_objects_are_filtered() {
         let root = Path::new("/checkouts/wt");
         let gitdir = Path::new("/main/.git/worktrees/wt");
-        assert!(!relevant(&gitdir.join("index.lock"), root, gitdir));
-        assert!(!relevant(&gitdir.join("HEAD.lock"), root, gitdir));
-        assert!(!relevant(&gitdir.join("objects/ab/cdef"), root, gitdir));
+        assert!(!relevant(&gitdir.join("index.lock"), root, gitdir, None));
+        assert!(!relevant(&gitdir.join("HEAD.lock"), root, gitdir, None));
+        assert!(!relevant(
+            &gitdir.join("objects/ab/cdef"),
+            root,
+            gitdir,
+            None
+        ));
     }
 
     #[test]
     fn spawn_watcher_reports_healthy_on_a_real_repo() {
         let dir = tempfile::tempdir().expect("tempdir");
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
-        let handle = spawn_watcher(dir.path(), &dir.path().join(".git"), tx).expect("watcher");
+        let handle =
+            spawn_watcher(dir.path(), &dir.path().join(".git"), None, tx).expect("watcher");
         assert!(handle.healthy.load(Ordering::Relaxed));
     }
 
@@ -211,7 +263,7 @@ mod tests {
         std::fs::create_dir_all(root.join(".diffler")).expect("diffler dir");
 
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let _handle = spawn_watcher(&root, &git_dir, tx).expect("watcher");
+        let _handle = spawn_watcher(&root, &git_dir, None, tx).expect("watcher");
 
         // FSEvents can deliver the setup writes above, so we drain until a quiet window
         for _ in 0..10 {

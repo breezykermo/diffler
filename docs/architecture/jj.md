@@ -90,7 +90,8 @@ colocated repo leaves it following git's own HEAD, which jj keeps on that
 same commit. The working copy diffs with `diff_tree_to_workdir`, ignores
 `.jj/`, reports a new file as added (jj tracks it), and lists
 `tracked_files` from the base's tree. A secondary workspace (`.jj/repo` a
-file) is refused with a message naming the main one. jj's own knowledge
+file) opens: diffler follows that pointer to the main repo, and the watcher
+adds the main repo's `op_heads`. jj's own knowledge
 is a `JjView` (`@`'s change id, description and bookmark, else the
 nearest bookmarked ancestor's, local before `name@remote`; the base; every
 bookmark in a repo with no `.git`; short change ids over twice the log's

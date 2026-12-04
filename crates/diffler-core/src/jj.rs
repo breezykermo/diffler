@@ -385,17 +385,22 @@ impl JjVcs {
     }
 }
 
-/// The git store a jj repo without `.git` keeps; `git_target` names it
-/// relative to `.jj/repo/store`, and it may sit outside the repo.
-fn store_git_dir(root: &Path) -> Result<PathBuf, VcsError> {
-    // a secondary workspace's `.jj/repo` is a file naming the main one
-    if root.join(".jj/repo").is_file() {
-        return Err(VcsError::Rejected(
-            "open the repository's main jj workspace; secondary workspaces aren't supported yet"
-                .into(),
-        ));
+/// The repo directory jj keeps operations and the store in. A secondary
+/// workspace's `.jj/repo` is a file naming the main repo's, relative to
+/// the workspace's `.jj/` (or absolute).
+pub fn jj_repo_dir(root: &Path) -> Result<PathBuf, VcsError> {
+    let repo = root.join(".jj/repo");
+    if repo.is_file() {
+        let content = fs::read_to_string(&repo)?;
+        return Ok(root.join(".jj").join(content.trim()));
     }
-    let store = root.join(".jj/repo/store");
+    Ok(repo)
+}
+
+/// The git store a jj repo without `.git` keeps; `git_target` names it
+/// relative to the repo's `store`, and it may sit outside the repo.
+fn store_git_dir(root: &Path) -> Result<PathBuf, VcsError> {
+    let store = jj_repo_dir(root)?.join("store");
     let target = fs::read_to_string(store.join("git_target"))?;
     Ok(store.join(target.trim()))
 }
