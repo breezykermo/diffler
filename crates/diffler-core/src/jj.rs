@@ -303,6 +303,51 @@ impl JjVcs {
         ])
     }
 
+    /// Several sources into one destination; the editor-avoiding message
+    /// rule matches `squash`.
+    fn squash_into(&self, from: &[String], into: &str) -> Result<String, VcsError> {
+        if from.is_empty() {
+            return Err(VcsError::Rejected("pick a commit to squash".into()));
+        }
+        if from.iter().any(|source| source == into) {
+            return Err(VcsError::Rejected(
+                "a commit cannot be squashed into itself".into(),
+            ));
+        }
+        let destination_target = self.target(into)?;
+        let mut args = vec!["squash".to_owned()];
+        let mut sources = Vec::new();
+        for source in from {
+            let target = self.target(source)?;
+            if target == destination_target {
+                return Err(VcsError::Rejected(
+                    "a commit cannot be squashed into itself".into(),
+                ));
+            }
+            args.push(format!("--from={target}"));
+            sources.push(target);
+        }
+        args.push(format!("--into={destination_target}"));
+        let destination = self.query(&destination_target, "description", Some(1))?;
+        let mut described = Vec::new();
+        for target in &sources {
+            let description = self.query(target, "description", Some(1))?;
+            if !description.is_empty() {
+                described.push(description);
+            }
+        }
+        if !destination.is_empty() && !described.is_empty() {
+            let mut message = destination;
+            for description in described {
+                message.push_str("\n\n");
+                message.push_str(&description);
+            }
+            args.push(format!("--message={message}"));
+        }
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.run(&refs)
+    }
+
     /// Read fresh, since a bookmark made a moment ago must count.
     fn nearest_bookmark(&self) -> Result<NearestBookmark, VcsError> {
         let template = line_template(&[
@@ -865,6 +910,7 @@ impl Vcs for JjVcs {
                 &self.target(rev)?,
             ]),
             ChangeOp::Squash(rev) => self.squash(rev),
+            ChangeOp::SquashInto { from, into } => self.squash_into(from, into),
             ChangeOp::Abandon(rev) => self.run(&["abandon", "--", &self.target(rev)?]),
             ChangeOp::Undo => {
                 self.refuse_over_snapshot("undo")?;

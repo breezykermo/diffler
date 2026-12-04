@@ -1623,6 +1623,9 @@ impl App {
             self.pending.clear();
             return Flow::Continue;
         }
+        if key.code == KeyCode::Esc && self.screen() == Screen::Log && self.cancel_log_squash() {
+            return Flow::Continue;
+        }
         // Esc stays out of the keymap since it also drains chords and cancels modals
         if key.code == KeyCode::Esc && self.visual_active() {
             if let Some(view) = self.row_select_mut() {

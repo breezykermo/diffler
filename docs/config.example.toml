@@ -215,6 +215,7 @@
 
 [keys.log]
 # visual_select = "V"
+# log_squash = "s"         # pick sources (or a V range), then <cr> on the destination
 # yank = "y"              # the selected commits, or the one under the cursor
 # open = "<cr>"
 # next_section = "]"       # next commit carrying a branch or tag name

@@ -631,6 +631,97 @@ fn squash_keeps_both_descriptions() {
     assert!(v.read_at("HEAD", "b.txt").expect("read").is_some());
 }
 
+/// Three stacked described commits; returns their commit ids, oldest first.
+fn stack_abc(fx: &JjFixture) -> Vec<String> {
+    for (file, name) in [("a.txt", "A"), ("b.txt", "B"), ("c.txt", "C")] {
+        fx.write(file, &format!("{name}\n"));
+        fx.jj(&["commit", &format!("--message={name}")]);
+    }
+    let ids = fx.jj(&[
+        "log",
+        "--no-graph",
+        "-r",
+        "description(regex:'^[ABC]\\n')",
+        "-T",
+        "commit_id ++ \"\\n\"",
+    ]);
+    let mut ids: Vec<String> = ids.lines().map(str::to_owned).collect();
+    ids.reverse();
+    ids
+}
+
+#[test]
+fn squash_into_moves_a_later_commit_into_an_earlier_one() {
+    let fx = JjFixture::new();
+    let ids = stack_abc(&fx);
+    vcs(&fx)
+        .change(&ChangeOp::SquashInto {
+            from: vec![ids[2].clone()],
+            into: ids[0].clone(),
+        })
+        .expect("squash into");
+    let a = fx.jj(&[
+        "log",
+        "--no-graph",
+        "-r",
+        "description(regex:'^A')",
+        "-T",
+        "change_id",
+    ]);
+    assert_eq!(fx.jj(&["file", "show", "-r", &a, "c.txt"]), "C");
+    let description = fx.jj(&["log", "--no-graph", "-r", &a, "-T", "description"]);
+    assert!(
+        description.contains('A') && description.contains('C'),
+        "{description}"
+    );
+}
+
+#[test]
+fn squash_into_takes_several_sources_at_once() {
+    let fx = JjFixture::new();
+    let ids = stack_abc(&fx);
+    vcs(&fx)
+        .change(&ChangeOp::SquashInto {
+            from: vec![ids[1].clone(), ids[2].clone()],
+            into: ids[0].clone(),
+        })
+        .expect("squash into");
+    let a = fx.jj(&[
+        "log",
+        "--no-graph",
+        "-r",
+        "description(regex:'^A')",
+        "-T",
+        "change_id",
+    ]);
+    assert_eq!(fx.jj(&["file", "show", "-r", &a, "b.txt"]), "B");
+    assert_eq!(fx.jj(&["file", "show", "-r", &a, "c.txt"]), "C");
+    let description = fx.jj(&["log", "--no-graph", "-r", &a, "-T", "description"]);
+    for name in ["A", "B", "C"] {
+        assert!(description.contains(name), "{description}");
+    }
+}
+
+#[test]
+fn squash_into_refuses_empty_sources_and_self() {
+    let fx = JjFixture::new();
+    let ids = stack_abc(&fx);
+    assert!(matches!(
+        vcs(&fx).change(&ChangeOp::SquashInto {
+            from: vec![],
+            into: ids[0].clone()
+        }),
+        Err(VcsError::Rejected(_))
+    ));
+    assert!(matches!(
+        vcs(&fx).change(&ChangeOp::SquashInto {
+            from: vec![ids[0].clone()],
+            into: ids[0].clone()
+        }),
+        Err(VcsError::Rejected(_))
+    ));
+}
+
 #[test]
 fn squash_of_an_undescribed_change_keeps_the_parents_description() {
     let fx = JjFixture::new();
@@ -871,7 +962,10 @@ fn a_repo_without_git_logs_change_ids_and_jjs_empty_description_wording() {
     vcs.read_jj_view(LOG_LIMIT).expect("view");
     let entries = vcs.log(10, false).expect("log");
     let subjects: Vec<&str> = entries.iter().map(|e| e.subject.as_str()).collect();
-    assert_eq!(subjects, ["(no description set)", "(no description set)", "initial"]);
+    assert_eq!(
+        subjects,
+        ["(no description set)", "(no description set)", "initial"]
+    );
     assert!(
         entries
             .iter()
@@ -928,7 +1022,10 @@ fn a_repo_without_git_lists_jjs_bookmarks_as_branches_and_log_refs() {
     assert_eq!(vcs.all_branches().expect("all"), ["topic"]);
     let entries = vcs.log(10, false).expect("log");
     let topic = entries.iter().find(|e| e.subject == "initial");
-    assert_eq!(topic.map(|e| e.refs.as_slice()), Some(&["topic".to_owned()][..]));
+    assert_eq!(
+        topic.map(|e| e.refs.as_slice()),
+        Some(&["topic".to_owned()][..])
+    );
 }
 
 #[test]

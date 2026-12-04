@@ -34,6 +34,8 @@ pub struct LogView {
     pub scroll: usize,
     /// Row where `V` started; `Some` means range selection is active.
     pub visual_anchor: Option<usize>,
+    /// Full oids picked by `s`, waiting for `<cr>` on a destination.
+    pub squash_from: Option<Vec<String>>,
     /// Body height of the last render, drives half-page motions.
     pub(crate) viewport: u16,
     /// Entry-area rect of the last render, for mapping mouse clicks to rows.
@@ -53,6 +55,7 @@ impl LogView {
             cursor: 0,
             scroll: 0,
             visual_anchor: None,
+            squash_from: None,
             viewport: 0,
             body: ratatui::layout::Rect::default(),
             file,
@@ -155,6 +158,7 @@ impl App {
             log.head = history.head;
             log.cursor = log.cursor.min(log.entries.len().saturating_sub(1));
             log.visual_anchor = None;
+            log.squash_from = None;
             log.file = Some(file);
         }
         true
@@ -204,6 +208,7 @@ impl App {
                 log.cursor = log.cursor.min(log.entries.len().saturating_sub(1));
                 // anchors are row indices; new history would dangle them
                 log.visual_anchor = None;
+                log.squash_from = None;
             }
             Err(err) => {
                 let text = err.to_string();
@@ -213,7 +218,19 @@ impl App {
     }
 
     pub(super) fn dispatch_log(&mut self, action: Action) {
+        if action == Action::LogSquash {
+            self.start_log_squash();
+            return;
+        }
         if action == Action::Open {
+            if self
+                .log
+                .as_ref()
+                .is_some_and(|log| log.squash_from.is_some())
+            {
+                self.finish_log_squash();
+                return;
+            }
             self.open_log_selection();
             return;
         }
@@ -249,6 +266,57 @@ impl App {
                 self.info(format!("{} does nothing on this screen", other.name()));
             }
         }
+    }
+
+    fn start_log_squash(&mut self) {
+        if self.review.vcs.has_index() {
+            self.error(diffler_core::vcs::JJ_ONLY);
+            return;
+        }
+        let Some(log) = self.log.as_mut() else {
+            return;
+        };
+        let (lo, hi) = log.selection().unwrap_or((log.cursor, log.cursor));
+        let from: Vec<String> = (lo..=hi)
+            .filter_map(|row| log.entries.get(row).map(|entry| entry.oid.clone()))
+            .collect();
+        if from.is_empty() {
+            return;
+        }
+        let count = from.len();
+        log.squash_from = Some(from);
+        log.visual_anchor = None;
+        self.info(format!(
+            "squash {count} commit(s): move to the destination, <cr> to squash, <esc> to cancel"
+        ));
+    }
+
+    fn finish_log_squash(&mut self) {
+        let Some(log) = self.log.as_mut() else {
+            return;
+        };
+        let Some(into) = log.entries.get(log.cursor).map(|entry| entry.oid.clone()) else {
+            return;
+        };
+        let Some(from) = log.squash_from.take() else {
+            return;
+        };
+        self.run_change(
+            &diffler_core::vcs::ChangeOp::SquashInto { from, into },
+            "squashed".into(),
+        );
+    }
+
+    /// Esc with a pending squash drops it; true when it did.
+    pub(super) fn cancel_log_squash(&mut self) -> bool {
+        let pending = self
+            .log
+            .as_mut()
+            .is_some_and(|log| log.squash_from.take().is_some());
+        if pending {
+            self.info("squash cancelled");
+        }
+        pending
     }
 
     /// `<cr>` in the log: with a selection, open the combined diff of the

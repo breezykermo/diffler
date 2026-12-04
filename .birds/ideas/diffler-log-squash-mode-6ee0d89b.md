@@ -8,7 +8,8 @@ labels:
 - feat-diffler-jj-home
 deps:
 - blocked-by:diffler-jj-native-log-with-workspace-labels-0c8ed002
-closed: false
+closed: true
+closed-at: 2026-12-04T12:19:19+01:00
 ---
 ## Goal
 

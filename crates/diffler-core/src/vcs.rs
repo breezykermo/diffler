@@ -97,6 +97,12 @@ pub enum ChangeOp {
     /// Into its parent. Both descriptions survive: the parent's, then the
     /// change's, when both are set.
     Squash(String),
+    /// Every `from` change into `into`, descriptions joined in that order
+    /// when the destination and a source have them.
+    SquashInto {
+        from: Vec<String>,
+        into: String,
+    },
     Abandon(String),
     Undo,
     Redo,

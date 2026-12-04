@@ -93,6 +93,7 @@ pub enum Action {
     ChangeEdit,
     ChangeDescribe,
     ChangeSquash,
+    LogSquash,
     ChangeAbandon,
     ChangeUndo,
     ChangeRedo,
@@ -253,6 +254,7 @@ impl Action {
             Self::ChangeEdit => "change_edit",
             Self::ChangeDescribe => "change_describe",
             Self::ChangeSquash => "change_squash",
+            Self::LogSquash => "log_squash",
             Self::ChangeAbandon => "change_abandon",
             Self::ChangeUndo => "change_undo",
             Self::ChangeRedo => "change_redo",
@@ -413,6 +415,7 @@ impl Action {
             Self::ChangeEdit => "edit this change in the working copy",
             Self::ChangeDescribe => "describe this change",
             Self::ChangeSquash => "squash this change into its parent",
+            Self::LogSquash => "Squash: pick sources, then <cr> on the destination",
             Self::ChangeAbandon => "abandon this change",
             Self::ChangeUndo => "undo the last jj operation",
             Self::ChangeRedo => "redo the last undone jj operation",
@@ -489,7 +492,7 @@ impl Action {
         }
     }
 
-    pub(crate) const ALL: [Self; 151] = [
+    pub(crate) const ALL: [Self; 152] = [
         Self::CenterCursor,
         Self::CursorTop,
         Self::CursorBottom,
@@ -585,6 +588,7 @@ impl Action {
         Self::ChangeEdit,
         Self::ChangeDescribe,
         Self::ChangeSquash,
+        Self::LogSquash,
         Self::ChangeAbandon,
         Self::ChangeUndo,
         Self::ChangeRedo,
@@ -875,6 +879,7 @@ const LOG_DEFAULTS: &[(&str, Action)] = &[
     ("<c-f>", Action::FullPageDown),
     ("<c-b>", Action::FullPageUp),
     ("V", Action::VisualSelect),
+    ("s", Action::LogSquash),
     ("y", Action::Yank),
     ("<cr>", Action::Open),
     ("<c-r>", Action::Refresh),
