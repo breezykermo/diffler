@@ -222,6 +222,14 @@ impl App {
             self.open_log_selection();
             return;
         }
+        if action == Action::Pull {
+            self.pull();
+            return;
+        }
+        if action == Action::Push {
+            self.push();
+            return;
+        }
         let half = self.log_page(false);
         let full = self.log_page(true);
         let Some(log) = self.log.as_mut() else {

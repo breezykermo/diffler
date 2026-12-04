@@ -1873,5 +1873,9 @@ mod tests {
         "help",
         "quit",
         "back",
+        // The log binds these as plain keys, but the names are also the
+        // transients' (status's `p p`), so the example config cannot list them.
+        "pull",
+        "push",
     ];
 }

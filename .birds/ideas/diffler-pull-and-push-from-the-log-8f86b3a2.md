@@ -8,7 +8,8 @@ labels:
 - feat-log-pull-push
 deps:
 - blocked-by:diffler-squash-a-log-selection-directly-ec2327c9
-closed: false
+closed: true
+closed-at: 2026-12-04T15:45:06+01:00
 ---
 ## Goal
 

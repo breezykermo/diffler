@@ -881,6 +881,8 @@ const LOG_DEFAULTS: &[(&str, Action)] = &[
     ("V", Action::VisualSelect),
     ("s", Action::LogSquash),
     ("y", Action::Yank),
+    ("p", Action::Pull),
+    ("P", Action::Push),
     ("<cr>", Action::Open),
     ("<c-r>", Action::Refresh),
     ("]", Action::NextSection),
@@ -1525,6 +1527,20 @@ mod tests {
         keys.status.insert("stage".to_owned(), "<c-s>".to_owned());
         let (keymap, _) = Keymap::for_context(Context::Status, &keys);
         assert_eq!(keymap.chord_for(Action::Stage).as_deref(), Some("<c-s>"));
+    }
+
+    #[test]
+    fn log_binds_pull_and_push() {
+        let keymap = keymap(Context::Log);
+        let mut pending = Vec::new();
+        assert_eq!(
+            keymap.resolve(&mut pending, press("p")),
+            Resolved::Action(Action::Pull)
+        );
+        assert_eq!(
+            keymap.resolve(&mut pending, press("P")),
+            Resolved::Action(Action::Push)
+        );
     }
 
     #[test]
