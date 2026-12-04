@@ -138,11 +138,9 @@ impl App {
 mod tests {
     use crate::app::{App, InputOp, Modal, Screen};
     use crate::config::LoadedConfig;
-    use crate::event::AppEvent;
     use crate::keymap::Action;
     use crate::test_support::{jj_fixture, key, standard_fixture};
     use crate::transient::TransientKind;
-    use crossterm::event::{KeyCode, KeyEvent};
 
     fn jj(root: &std::path::Path, args: &[&str]) -> String {
         diffler_core::test_git::jj(root, args)
@@ -227,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn squash_mode_in_the_log_squashes_the_source_into_the_destination() {
+    fn s_squashes_the_log_cursor_into_its_parent() {
         let fixture = jj_fixture();
         fixture.write("one.md", "1\n");
         jj(&fixture.root, &["commit", "--message=first"]);
@@ -236,39 +234,42 @@ mod tests {
         let mut app = App::new(fixture.review(), LoadedConfig::default());
         app.handle(key('l'));
         app.handle(key('l'));
-        // rows: @, second, first; pick `second`, then move onto `first`
+        // rows: @, second, first
         app.handle(key('j'));
         app.handle(key('s'));
-        assert!(app.log.as_ref().unwrap().squash_from.is_some());
-        app.handle(key('j'));
-        app.handle(AppEvent::Key(KeyEvent::from(KeyCode::Enter)));
         app.settle_refresh();
         let subjects = log_subjects(&app);
         assert!(!subjects.contains(&"second".to_owned()), "{subjects:?}");
         assert!(subjects.iter().any(|s| s == "first"), "{subjects:?}");
-        assert!(app.log.as_ref().unwrap().squash_from.is_none());
     }
 
     #[test]
-    fn esc_cancels_a_pending_squash_and_changes_nothing() {
+    fn s_squashes_a_selection_into_its_oldest_commit() {
         let fixture = jj_fixture();
         fixture.write("one.md", "1\n");
         jj(&fixture.root, &["commit", "--message=first"]);
         fixture.write("two.md", "2\n");
         jj(&fixture.root, &["commit", "--message=second"]);
+        fixture.write("three.md", "3\n");
+        jj(&fixture.root, &["commit", "--message=third"]);
         let mut app = App::new(fixture.review(), LoadedConfig::default());
         app.handle(key('l'));
         app.handle(key('l'));
-        let before = log_subjects(&app);
+        // rows: @, third, second, first
+        app.handle(key('j'));
+        app.handle(key('V'));
+        app.handle(key('j'));
         app.handle(key('j'));
         app.handle(key('s'));
-        app.handle(AppEvent::Key(KeyEvent::from(KeyCode::Esc)));
-        assert!(app.log.as_ref().unwrap().squash_from.is_none());
-        app.handle(key('j'));
-        app.handle(AppEvent::Key(KeyEvent::from(KeyCode::Enter)));
-        // <cr> now opens a diff instead of squashing
-        assert_eq!(app.screen(), Screen::Diff);
-        assert_eq!(before, log_subjects(&app));
+        app.settle_refresh();
+        let subjects = log_subjects(&app);
+        assert!(!subjects.contains(&"third".to_owned()), "{subjects:?}");
+        assert!(!subjects.contains(&"second".to_owned()), "{subjects:?}");
+        assert!(
+            subjects.iter().any(|s| s.starts_with("first")),
+            "{subjects:?}"
+        );
+        assert!(app.log.as_ref().unwrap().visual_anchor.is_none());
     }
 
     #[test]

@@ -8,7 +8,8 @@ labels:
 - feat-direct-squash
 deps:
 - blocked-by:diffler-abandon-a-log-selection-7d81cce7
-closed: false
+closed: true
+closed-at: 2026-12-04T15:40:55+01:00
 ---
 ## Goal
 

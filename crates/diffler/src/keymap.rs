@@ -415,7 +415,7 @@ impl Action {
             Self::ChangeEdit => "edit this change in the working copy",
             Self::ChangeDescribe => "describe this change",
             Self::ChangeSquash => "squash this change into its parent",
-            Self::LogSquash => "Squash: pick sources, then <cr> on the destination",
+            Self::LogSquash => "squash into the parent, or a selection into its oldest commit",
             Self::ChangeAbandon => "abandon this change",
             Self::ChangeUndo => "undo the last jj operation",
             Self::ChangeRedo => "redo the last undone jj operation",
