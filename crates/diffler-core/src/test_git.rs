@@ -74,7 +74,9 @@ pub fn colocate_jj(root: &Path) {
 }
 
 /// Run jj in `root`, panicking on failure. We point `JJ_CONFIG` at an empty
-/// file beside `root` so the developer's jj config never applies. We keep
+/// file beside `root` so the developer's jj config never applies, and drop
+/// `JJ_USER`/`JJ_EMAIL`, which outrank it (a build sandbox may export them),
+/// so the commits a fixture makes have the same author everywhere. We keep
 /// `HOME`, since jj stores `config set --repo` under the user's config dir and
 /// the backend under test reads it from there.
 pub fn jj(root: &Path, args: &[&str]) -> String {
@@ -88,6 +90,8 @@ pub fn jj(root: &Path, args: &[&str]) -> String {
     let output = std::process::Command::new("jj")
         .current_dir(root)
         .env("JJ_CONFIG", &config)
+        .env_remove("JJ_USER")
+        .env_remove("JJ_EMAIL")
         .args(args)
         .output()
         .expect("run jj");
