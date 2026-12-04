@@ -16,6 +16,9 @@ commits just those files and folders, a rename's old path included
 (`Vcs::commit_paths`, `jj commit -- root:<path>…`); a selection holding
 no file row commits nothing, and git's `c c` commits the index and
 ignores a selection.
+The repo's `jjx.exclude` jj config key (a JSON array of repo-relative path
+prefixes, or one plain string) hides every file equal to or under a prefix from
+all diffs, working copy, commit, range and tree alike; it takes prefixes, not filesets.
 A message travels as `--message=<text>`; a name jj
 would otherwise resolve as a revset or fileset expression (a checkout's
 target, a deleted bookmark, a discarded path, a commit id) travels as a

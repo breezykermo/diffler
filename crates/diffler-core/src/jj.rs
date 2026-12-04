@@ -39,6 +39,9 @@ pub struct JjVcs {
     /// Whether this handle has learned `@-` from jj, which a repo with no
     /// `.git` needs before its first read of HEAD.
     base_known: Cell<bool>,
+    /// Repo-relative path prefixes from the `jjx.exclude` jj config key,
+    /// hidden from every diff.
+    exclude: Vec<String>,
 }
 
 impl JjVcs {
@@ -53,13 +56,30 @@ impl JjVcs {
         } else {
             GitVcs::open_jj_store(&store_git_dir(root)?, root, settings)?
         };
-        Ok(Self {
+        let mut vcs = Self {
             git,
             root: root.to_path_buf(),
             colocated,
             view: RefCell::default(),
             base_known: Cell::new(false),
-        })
+            exclude: Vec::new(),
+        };
+        vcs.exclude = vcs.read_exclude();
+        Ok(vcs)
+    }
+
+    /// The `jjx.exclude` prefixes, empty when the key is unset.
+    fn read_exclude(&self) -> Vec<String> {
+        self.run(&["config", "get", "jjx.exclude"])
+            .map(|raw| parse_exclude(&raw))
+            .unwrap_or_default()
+    }
+
+    fn without_excluded(&self, mut model: DiffModel) -> DiffModel {
+        if !self.exclude.is_empty() {
+            model.files.retain(|f| !excluded(&f.path, &self.exclude));
+        }
+        model
     }
 
     /// `jj log` over `revset` with `template`, which a jj repo answers
@@ -662,23 +682,23 @@ impl Vcs for JjVcs {
 
     fn working_tree_diff(&self) -> Result<DiffModel, VcsError> {
         self.ensure_base()?;
-        self.git.working_tree_diff()
+        Ok(self.without_excluded(self.git.working_tree_diff()?))
     }
 
     fn tree_to_workdir_diff(&self, base_oid: &str) -> Result<DiffModel, VcsError> {
-        self.git.tree_to_workdir_diff(base_oid)
+        Ok(self.without_excluded(self.git.tree_to_workdir_diff(base_oid)?))
     }
 
     fn commit_diff(&self, oid: &str) -> Result<DiffModel, VcsError> {
-        self.git.commit_diff(oid)
+        Ok(self.without_excluded(self.git.commit_diff(oid)?))
     }
 
     fn range_diff(&self, oldest_oid: &str, newest_oid: &str) -> Result<DiffModel, VcsError> {
-        self.git.range_diff(oldest_oid, newest_oid)
+        Ok(self.without_excluded(self.git.range_diff(oldest_oid, newest_oid)?))
     }
 
     fn tree_diff(&self, base_oid: &str, newest_oid: &str) -> Result<DiffModel, VcsError> {
-        self.git.tree_diff(base_oid, newest_oid)
+        Ok(self.without_excluded(self.git.tree_diff(base_oid, newest_oid)?))
     }
 
     fn merge_base(&self, a: &str, b: &str) -> Result<String, VcsError> {
@@ -1158,9 +1178,53 @@ impl Vcs for JjVcs {
     }
 }
 
+/// Prefixes from a `jjx.exclude` value: a JSON array of strings, or one
+/// plain string. Entries are trimmed, lose a trailing `/`, and drop if empty.
+fn parse_exclude(raw: &str) -> Vec<String> {
+    let raw = raw.trim();
+    let entries: Vec<String> = if raw.starts_with('[') {
+        serde_json::from_str(raw).unwrap_or_default()
+    } else {
+        vec![raw.to_owned()]
+    };
+    entries
+        .iter()
+        .map(|e| e.trim().trim_end_matches('/').to_owned())
+        .filter(|e| !e.is_empty())
+        .collect()
+}
+
+/// Whether `path` equals a prefix or lies under it.
+fn excluded(path: &str, prefixes: &[String]) -> bool {
+    prefixes
+        .iter()
+        .any(|p| path == p || path.starts_with(&format!("{p}/")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_exclude_reads_json_arrays_and_plain_strings() {
+        assert_eq!(
+            parse_exclude("[\"rookery/build\", \"dist/\"]\n"),
+            ["rookery/build", "dist"]
+        );
+        assert_eq!(parse_exclude("rookery/build\n"), ["rookery/build"]);
+        assert_eq!(parse_exclude("dist/"), ["dist"]);
+        assert!(parse_exclude("[not json").is_empty());
+        assert!(parse_exclude("").is_empty());
+        assert!(parse_exclude("[\"\", \" / \"]").is_empty());
+    }
+
+    #[test]
+    fn excluded_matches_whole_path_components() {
+        let p = vec!["rookery/build".to_owned()];
+        assert!(excluded("rookery/build/x.js", &p));
+        assert!(excluded("rookery/build", &p));
+        assert!(!excluded("rookery/builder.rs", &p));
+    }
 
     fn row(fields: [&str; 9]) -> String {
         format!("{}\n", fields.join("\x1f"))

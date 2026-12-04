@@ -8,7 +8,8 @@ labels:
 - feat-diffler-jj-home
 deps:
 - blocked-by:diffler-secondary-jj-workspaces-a464b921
-closed: false
+closed: true
+closed-at: 2026-12-04T12:27:10+01:00
 ---
 ## Goal
 

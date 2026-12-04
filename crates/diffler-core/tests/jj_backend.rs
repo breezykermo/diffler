@@ -26,6 +26,18 @@ fn jj_has_no_index_or_native_git_checkout() {
 }
 
 #[test]
+fn jjx_exclude_hides_prefixed_paths_from_the_working_diff() {
+    let fx = JjFixture::new();
+    fx.jj(&["config", "set", "--repo", "jjx.exclude", r#"["gen"]"#]);
+    fx.write("gen/a.txt", "built\n");
+    fx.write("src/b.txt", "kept\n");
+    let diff = vcs(&fx).working_tree_diff().expect("diff");
+    let paths: Vec<&str> = diff.files.iter().map(|f| f.path.as_str()).collect();
+    assert!(paths.contains(&"src/b.txt"), "{paths:?}");
+    assert!(!paths.contains(&"gen/a.txt"), "{paths:?}");
+}
+
+#[test]
 fn status_folds_everything_into_one_section() {
     let fx = JjFixture::new();
     fx.write("a.txt", "changed\n");
