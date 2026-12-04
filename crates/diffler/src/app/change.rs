@@ -168,7 +168,9 @@ mod tests {
         app.handle(key('l'));
         assert_eq!(app.screen(), Screen::Log);
         let log = app.log.as_ref().expect("log");
-        assert_eq!(log.entries[0].subject, "finish review");
+        // the empty working copy leads; the cursor steps onto the commit
+        assert_eq!(log.entries[1].subject, "finish review");
+        app.handle(key('j'));
         app.handle(key('c'));
         assert_eq!(app.transient.map(|t| t.kind), Some(TransientKind::Change));
         app.handle(key('a'));

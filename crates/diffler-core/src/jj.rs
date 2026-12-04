@@ -4,7 +4,7 @@
 //! which owns the operation log and working-copy snapshot.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,6 +24,9 @@ const LIST_SEPARATOR: char = '\x1e';
 const COMMIT_ID_TEMPLATE: &str = r#"commit_id ++ "\n""#;
 const WORKSPACE_TEMPLATE: &str = r#"name ++ "\x1f" ++ root ++ "\x1f" ++ target.description().first_line() ++ "\x1f" ++ target.committer().timestamp().format("%s") ++ "\n""#;
 /// The bookmarked commits nearest `@`, which name the line `@` sits on.
+/// jj's built-in `revsets.log`, for a repo that sets none.
+const DEFAULT_LOG_REVSET: &str =
+    "present(@) | ancestors(immutable_heads().., 2) | present(trunk())";
 const NEAREST_BOOKMARKS: &str = "heads(::@ & (bookmarks() | remote_bookmarks()))";
 /// The history whose change ids a view carries, matching what the log walks.
 const HISTORY: &str = "::(@ | bookmarks() | remote_bookmarks() | tags())";
@@ -116,6 +119,23 @@ impl JjVcs {
             .filter_map(|line| line.split_once(FIELD_SEPARATOR))
             .map(|(oid, change)| (oid.to_owned(), change.to_owned()))
             .collect())
+    }
+
+    /// What `jj log` shows (the user's `revsets.log`) plus every
+    /// workspace's working copy; every bookmark's history when `all_branches`.
+    fn log_revset(&self, all_branches: bool) -> String {
+        let base = self
+            .run(&["config", "get", "revsets.log"])
+            .map(|out| out.trim().to_owned())
+            .ok()
+            .filter(|base| !base.is_empty())
+            .unwrap_or_else(|| DEFAULT_LOG_REVSET.to_owned());
+        let extra = if all_branches {
+            "::(bookmarks() | remote_bookmarks() | working_copies())"
+        } else {
+            "working_copies()"
+        };
+        format!("(({base}) | {extra}) ~ root()")
     }
 
     /// A repo with no `.git` learns `@-` from jj once per handle; a
@@ -410,6 +430,54 @@ fn parse_state(out: &str, bookmarks: bool) -> JjView {
     view
 }
 
+/// [`JjVcs::log`]'s rows. A parent outside the list is dropped, so the
+/// graph draws no lane to a commit a revset skipped.
+fn parse_log(out: &str) -> Vec<LogEntry> {
+    let mut entries = Vec::new();
+    for line in out.lines() {
+        let fields: Vec<&str> = line.split(FIELD_SEPARATOR).collect();
+        let &[
+            oid,
+            change_id,
+            parents,
+            subject,
+            author,
+            time,
+            local,
+            remote,
+            working_copies,
+        ] = fields.as_slice()
+        else {
+            continue;
+        };
+        let refs = working_copies
+            .split_whitespace()
+            .chain(split_list(local))
+            .chain(real_remotes(remote))
+            .map(str::to_owned)
+            .collect();
+        entries.push(LogEntry {
+            oid: oid.to_owned(),
+            oid7: oid.chars().take(7).collect(),
+            refs,
+            parents: split_list(parents).map(str::to_owned).collect(),
+            subject: if subject.is_empty() {
+                NO_DESCRIPTION.to_owned()
+            } else {
+                subject.to_owned()
+            },
+            author: author.to_owned(),
+            time_unix: time.parse().unwrap_or_default(),
+            change_id: Some(change_id.to_owned()),
+        });
+    }
+    let listed: HashSet<String> = entries.iter().map(|entry| entry.oid.clone()).collect();
+    for entry in &mut entries {
+        entry.parents.retain(|parent| listed.contains(parent));
+    }
+    entries
+}
+
 /// `revision` split before a trailing git ancestry suffix: `main~2` is
 /// `("main", "~2")`, `v2` has none.
 fn split_ancestry(revision: &str) -> (&str, &str) {
@@ -600,17 +668,19 @@ impl Vcs for JjVcs {
 
     fn log(&self, limit: usize, all_branches: bool) -> Result<Vec<LogEntry>, VcsError> {
         self.ensure_base()?;
-        let entries = {
-            let view = self.view.borrow();
-            let tips: Vec<&str> = view
-                .bookmarks
-                .iter()
-                .map(|bookmark| bookmark.oid.as_str())
-                .filter(|oid| !is_root(oid))
-                .collect();
-            self.git.log_from(limit, all_branches, &tips)?
-        };
-        Ok(self.decorated(entries))
+        let template = line_template(&[
+            "commit_id",
+            "change_id.short(8)",
+            &list_template("parents.map(|c| c.commit_id())"),
+            "description.first_line()",
+            "author.name()",
+            r#"committer.timestamp().format("%s")"#,
+            &list_template("local_bookmarks.map(|b| b.name())"),
+            &list_template(r#"remote_bookmarks.map(|b| b.name() ++ "@" ++ b.remote())"#),
+            "working_copies",
+        ]);
+        let out = self.query(&self.log_revset(all_branches), &template, Some(limit))?;
+        Ok(parse_log(&out))
     }
 
     fn default_branch(&self, remote: &str) -> Result<Option<String>, VcsError> {
@@ -1034,5 +1104,50 @@ impl Vcs for JjVcs {
 
     fn set_diff_algorithm(&self, algorithm: DiffAlgorithm, indent_heuristic: bool) {
         self.git.set_diff_algorithm(algorithm, indent_heuristic);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(fields: [&str; 9]) -> String {
+        format!("{}\n", fields.join("\x1f"))
+    }
+
+    #[test]
+    fn parse_log_labels_workspaces_and_trims_parents() {
+        let out = row([
+            "aaaaaaaaaaaa",
+            "kkkkkkkk",
+            "bbbbbbbbbbbb\x1ecccccccccccc",
+            "",
+            "me",
+            "100",
+            "main",
+            "main@origin\x1emain@git",
+            "default@ side@",
+        ]) + &row([
+            "bbbbbbbbbbbb",
+            "llllllll",
+            "",
+            "second",
+            "me",
+            "50",
+            "",
+            "",
+            "",
+        ]);
+        let entries = parse_log(&out);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].oid7, "aaaaaaa");
+        assert_eq!(
+            entries[0].refs,
+            ["default@", "side@", "main", "main@origin"]
+        );
+        assert_eq!(entries[0].parents, ["bbbbbbbbbbbb"]);
+        assert_eq!(entries[0].subject, NO_DESCRIPTION);
+        assert_eq!(entries[0].time_unix, 100);
+        assert!(entries[1].refs.is_empty());
     }
 }

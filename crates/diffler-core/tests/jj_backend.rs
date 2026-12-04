@@ -857,7 +857,10 @@ fn a_repo_on_jjs_root_commit_has_an_empty_head() {
     let head = vcs.head().expect("head");
     assert!(head.oid7.is_empty());
     assert_eq!(head.branch, None);
-    assert!(vcs.log(10, false).expect("log").is_empty());
+    // only the empty working copy, which has no parent to list
+    let entries = vcs.log(10, false).expect("log");
+    assert_eq!(entries.len(), 1);
+    assert!(entries[0].parents.is_empty());
 }
 
 #[test]
@@ -868,7 +871,7 @@ fn a_repo_without_git_logs_change_ids_and_jjs_empty_description_wording() {
     vcs.read_jj_view(LOG_LIMIT).expect("view");
     let entries = vcs.log(10, false).expect("log");
     let subjects: Vec<&str> = entries.iter().map(|e| e.subject.as_str()).collect();
-    assert_eq!(subjects, ["(no description set)", "initial"]);
+    assert_eq!(subjects, ["(no description set)", "(no description set)", "initial"]);
     assert!(
         entries
             .iter()
@@ -887,9 +890,12 @@ fn revsets_resolve_in_a_repo_without_git() {
         vcs.resolve("topic").expect("a bookmark only jj knows"),
         parent
     );
-    let change = vcs.log(1, false).expect("log")[0]
-        .change_id
-        .clone()
+    let change = vcs
+        .log(10, false)
+        .expect("log")
+        .iter()
+        .find(|e| e.oid == parent)
+        .and_then(|e| e.change_id.clone())
         .expect("change id");
     assert_eq!(vcs.resolve(&change).expect("change id"), parent);
     assert_eq!(vcs.resolve(&parent).expect("oid"), parent);
@@ -921,7 +927,8 @@ fn a_repo_without_git_lists_jjs_bookmarks_as_branches_and_log_refs() {
     assert!(branches[0].tip_unix > 0);
     assert_eq!(vcs.all_branches().expect("all"), ["topic"]);
     let entries = vcs.log(10, false).expect("log");
-    assert_eq!(entries[0].refs, ["topic"], "{entries:?}");
+    let topic = entries.iter().find(|e| e.subject == "initial");
+    assert_eq!(topic.map(|e| e.refs.as_slice()), Some(&["topic".to_owned()][..]));
 }
 
 #[test]
@@ -1069,9 +1076,8 @@ fn a_failing_jj_leaves_the_git_reads_of_a_refresh_standing() {
     .expect("refresh");
     assert!(refreshed.jj.is_err());
     assert_eq!(refreshed.head.expect("head").subject, "initial");
-    let recent = refreshed.commits.expect("commits").recent;
-    assert_eq!(recent.len(), 1);
-    assert_eq!(recent[0].change_id, None);
+    // the jj log is jj's to read, so the commit lists fail with it
+    assert!(refreshed.commits.is_err());
     assert_eq!(refreshed.model.files.len(), 1);
 }
 
@@ -1122,7 +1128,8 @@ fn a_bookmark_on_jjs_root_commit_leaves_the_log_and_resolve_working() {
     let vcs = store_vcs(&fx);
     vcs.read_jj_view(LOG_LIMIT).expect("view");
     let entries = vcs.log(10, true).expect("all-branches log");
-    assert_eq!(entries.len(), 1);
+    // the working copy; jj's root commit has no git commit to list
+    assert_eq!(entries.len(), 2, "{entries:?}");
     assert!(matches!(
         vcs.resolve("root()"),
         Err(VcsError::Rejected(message)) if message.contains("root commit")
@@ -1183,4 +1190,25 @@ fn worktrees_list_jj_workspaces_and_forget_one_by_name() {
             .expect("forget"),
         ["jj", "workspace", "forget", "second"]
     );
+}
+
+#[test]
+#[allow(clippy::expect_used)]
+fn log_lists_every_workspace_working_copy_with_its_label() {
+    let fx = JjStoreFixture::new();
+    let elsewhere = tempfile::tempdir().expect("tempdir");
+    let second = elsewhere.path().join("second");
+    fx.jj(&[
+        "workspace",
+        "add",
+        "--name=second",
+        &second.display().to_string(),
+    ]);
+    let entries = JjVcs::open(fx.root())
+        .expect("open")
+        .log(50, false)
+        .expect("log");
+    let has = |label: &str| entries.iter().any(|e| e.refs.iter().any(|r| r == label));
+    assert!(has("second@"), "{entries:?}");
+    assert!(has("default@"), "{entries:?}");
 }

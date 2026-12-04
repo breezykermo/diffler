@@ -2079,8 +2079,9 @@ mod tests {
         app.handle(key('l'));
         app.handle(key('l'));
         let log = app.log.as_ref().expect("log");
-        assert_eq!(log.entries[0].subject, "initial");
-        assert_eq!(log.entries[0].refs, ["later", "topic"]);
+        // the working copy leads, then the bookmarked commit
+        assert_eq!(log.entries[1].subject, "initial");
+        assert_eq!(log.entries[1].refs, ["later", "topic"]);
     }
 
     /// `data.txt` unfolded with the cursor on a line inside it.

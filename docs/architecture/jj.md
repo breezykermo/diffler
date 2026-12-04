@@ -103,7 +103,7 @@ with no `.git` pays 3 `jj` runs there: `Review::open`'s state read, then
 the view; the refresh carries the view, HEAD and the commit lists in
 `Refreshed`, and `apply_refresh` assigns them and hands the view to the
 UI's handle through `adopt_jj_view`, which runs nothing. Every other read
-stays a git2 read: `log`, `unpushed` and `commits_between` attach change
+stays a git2 read, except `log`: it runs `jj log` over `revsets.log | working_copies()` (jj's default revset when unset; with all branches, plus the history of every bookmark and working copy, minus the root), labels each workspace's working-copy row `name@`, and drops parents the revset skipped. `unpushed` and `commits_between` attach change
 ids, jj's `(no description set)` for an empty subject, and (with no
 `.git`) the bookmarks as ref labels from the adopted view, dropping the
 `jj/keep/*` refs; with no `.git`, `branches`, `all_branches` (`name` and

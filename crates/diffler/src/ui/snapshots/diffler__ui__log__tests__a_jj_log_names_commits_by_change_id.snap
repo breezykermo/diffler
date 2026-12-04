@@ -3,8 +3,8 @@ source: crates/diffler/src/ui/log.rs
 expression: render(&mut app).backend()
 ---
 " <cr> open commit · V select range · ]/[ step branch tips · ? help                                                      "
-"▌◉  kkmpptxz [HEAD → main] (no description set)                                                                test  1h "
-"                                                                                                                        "
+"▌●  kkmpptxz (no description set)                                                                                    1h "
+" ◉  qpvuntsm [HEAD → main] initial commit                                                                      test  1h "
 "                                                                                                                        "
 "                                                                                                                        "
 "                                                                                                                        "
