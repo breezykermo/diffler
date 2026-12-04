@@ -45,7 +45,7 @@ struct Harness {
 async fn start(seed: impl FnOnce(&mut App)) -> Harness {
     let fixture = fixture();
     let review = Review::open(&fixture.root).expect("review");
-    let mut app = App::new(review, LoadedConfig::default());
+    let mut app = Box::new(App::new(review, LoadedConfig::default()));
     "human".clone_into(&mut app.author);
     seed(&mut app);
 
