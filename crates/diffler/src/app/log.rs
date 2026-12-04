@@ -116,7 +116,7 @@ impl App {
         })
     }
 
-    pub(crate) fn open_log(&mut self, all_branches: bool) {
+    pub fn open_log(&mut self, all_branches: bool) {
         match self.load_log(all_branches) {
             Ok(history) => {
                 self.log = Some(LogView::new(history, all_branches, None));

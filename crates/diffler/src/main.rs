@@ -58,6 +58,12 @@ enum Command {
     Stats,
     /// Print the working tree's review comments as markdown
     Comments,
+    /// Open on the commit log instead of the status screen
+    Log {
+        /// Walk every branch (bookmark), like `l b`
+        #[arg(long)]
+        all: bool,
+    },
 }
 
 fn split_location(raw: &str) -> (String, Option<u32>) {
@@ -106,10 +112,17 @@ async fn main() -> color_eyre::Result<()> {
         print_comments(&app);
         return Ok(());
     }
+    let open_log = match &command {
+        Some(Command::Log { all }) => Some(*all),
+        _ => None,
+    };
     if let Some(target) = launch_target(&app, command, &root).await
         && let Err(err) = app.focus_at_launch(target)
     {
         fail(&err);
+    }
+    if let Some(all) = open_log {
+        app.open_log(all);
     }
     let terminal = ratatui::init();
     set_mouse_capture(true);
@@ -144,7 +157,7 @@ async fn launch_target(
                 review: None,
             })
         }
-        Command::Config { .. } | Command::Stats | Command::Comments => None,
+        Command::Config { .. } | Command::Stats | Command::Comments | Command::Log { .. } => None,
     }
 }
 
@@ -919,6 +932,15 @@ mod tests {
         assert_eq!(cli.path, ".");
         assert!(cli.no_mcp);
         assert!(matches!(cli.command, Some(Command::Comments)));
+    }
+
+    #[test]
+    fn log_opens_on_the_commit_log_with_an_optional_all_branches_flag() {
+        let cli = parse(&["log"]);
+        assert!(matches!(cli.command, Some(Command::Log { all: false })));
+
+        let cli = parse(&["log", "--all"]);
+        assert!(matches!(cli.command, Some(Command::Log { all: true })));
     }
 
     #[test]

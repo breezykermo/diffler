@@ -7,7 +7,8 @@ priority: 3
 labels:
 - feat-diffler-jj-home
 deps: []
-closed: false
+closed: true
+closed-at: 2026-12-04T12:15:07+01:00
 ---
 ## Goal
 
