@@ -790,6 +790,25 @@ fn abandon_drops_a_change_and_undo_redo_walk_the_operation_log() {
 }
 
 #[test]
+fn abandon_all_drops_every_listed_change_in_one_operation() {
+    let fx = JjFixture::new();
+    fx.write("a.txt", "a\n");
+    let a = vcs(&fx).commit("add a").expect("commit a");
+    fx.write("b.txt", "b\n");
+    let b = vcs(&fx).commit("add b").expect("commit b");
+    vcs(&fx)
+        .change(&ChangeOp::AbandonAll(vec![a, b]))
+        .expect("abandon all");
+    assert_eq!(subjects(fx.root()).0, "initial");
+    vcs(&fx).change(&ChangeOp::Undo).expect("undo");
+    assert_eq!(subjects(fx.root()).0, "add b");
+    assert!(matches!(
+        vcs(&fx).change(&ChangeOp::AbandonAll(vec![])),
+        Err(VcsError::Rejected(_))
+    ));
+}
+
+#[test]
 fn change_verbs_work_in_a_repo_without_git() {
     let fx = JjStoreFixture::new();
     fx.write("b.txt", "b\n");

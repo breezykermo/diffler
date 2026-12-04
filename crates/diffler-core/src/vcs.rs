@@ -104,6 +104,8 @@ pub enum ChangeOp {
         into: String,
     },
     Abandon(String),
+    /// Every listed change, in one operation.
+    AbandonAll(Vec<String>),
     Undo,
     Redo,
 }

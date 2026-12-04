@@ -1148,8 +1148,8 @@ pub(super) fn status_bar(app: &App, width: u16) -> Line<'static> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Line, SCROLLOFF, Span, Theme, cursor_line, highlight_spans_split, relative_time,
-        clear_base_background, scroll_to_cursor,
+        Line, SCROLLOFF, Span, Theme, clear_base_background, cursor_line, highlight_spans_split,
+        relative_time, scroll_to_cursor,
     };
     use ratatui::style::{Color, Style};
 

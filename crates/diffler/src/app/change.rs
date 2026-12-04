@@ -3,6 +3,7 @@
 
 use diffler_core::vcs::{ChangeOp, JJ_ONLY};
 
+use super::rowsel::RowSelect;
 use super::{App, InputOp, Modal, PendingOp, Screen};
 use crate::keymap::Action;
 
@@ -35,6 +36,25 @@ impl App {
                 return;
             }
             _ => {}
+        }
+        if action == Action::ChangeAbandon
+            && self.screen() == Screen::Log
+            && let Some(log) = self.log.as_mut()
+            && let Some((lo, hi)) = log.selection().filter(|(lo, hi)| hi > lo)
+        {
+            let oids: Vec<String> = (lo..=hi)
+                .filter_map(|row| log.entries.get(row).map(|entry| entry.oid.clone()))
+                .collect();
+            let n = oids.len();
+            log.visual_anchor = None;
+            self.modal = Some(Modal::Confirm {
+                message: format!("Abandon {n} commits?"),
+                on_confirm: PendingOp::Change {
+                    op: ChangeOp::AbandonAll(oids),
+                    done: format!("abandoned {n} commits"),
+                },
+            });
+            return;
         }
         let Some((rev, label)) = self.change_target() else {
             self.info("move to a commit to act on it");

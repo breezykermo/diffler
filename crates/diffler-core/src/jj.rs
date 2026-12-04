@@ -937,6 +937,16 @@ impl Vcs for JjVcs {
             ChangeOp::Squash(rev) => self.squash(rev),
             ChangeOp::SquashInto { from, into } => self.squash_into(from, into),
             ChangeOp::Abandon(rev) => self.run(&["abandon", "--", &self.target(rev)?]),
+            ChangeOp::AbandonAll(revs) => {
+                if revs.is_empty() {
+                    return Err(VcsError::Rejected("pick a commit to abandon".into()));
+                }
+                let mut args = vec!["abandon".to_owned(), "--".to_owned()];
+                for rev in revs {
+                    args.push(self.target(rev)?);
+                }
+                self.run(&args.iter().map(String::as_str).collect::<Vec<_>>())
+            }
             ChangeOp::Undo => {
                 self.refuse_over_snapshot("undo")?;
                 self.run(&["undo"])

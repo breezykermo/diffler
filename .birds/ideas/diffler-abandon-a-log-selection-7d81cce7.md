@@ -7,7 +7,8 @@ priority: 3
 labels:
 - feat-abandon-selection
 deps: []
-closed: false
+closed: true
+closed-at: 2026-12-04T15:35:54+01:00
 ---
 ## Goal
 
