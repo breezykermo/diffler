@@ -208,6 +208,19 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App) {
     {
         popup::WhichKeyPanel::new(&which_key).render(frame, &app.theme);
     }
+    if app.config.ui.transparent_bg {
+        clear_base_background(frame.buffer_mut(), app.theme.bg);
+    }
+}
+
+/// A translucent terminal only shows through cells left at the default
+/// background, so cells painted with the theme's base colour hand it back.
+fn clear_base_background(buffer: &mut ratatui::buffer::Buffer, base: Color) {
+    for cell in &mut buffer.content {
+        if cell.bg == base {
+            cell.bg = Color::Reset;
+        }
+    }
 }
 
 /// Returns where the modal drew its rows, for mouse hit-testing.
@@ -1136,9 +1149,21 @@ pub(super) fn status_bar(app: &App, width: u16) -> Line<'static> {
 mod tests {
     use super::{
         Line, SCROLLOFF, Span, Theme, cursor_line, highlight_spans_split, relative_time,
-        scroll_to_cursor,
+        clear_base_background, scroll_to_cursor,
     };
     use ratatui::style::{Color, Style};
+
+    #[test]
+    fn clear_base_background_resets_only_the_base_colour() {
+        use ratatui::{buffer::Buffer, layout::Rect};
+        let base = Color::Rgb(1, 2, 3);
+        let mut buf = Buffer::empty(Rect::new(0, 0, 3, 1));
+        buf.content[0].bg = base;
+        buf.content[1].bg = Color::Rgb(9, 9, 9);
+        clear_base_background(&mut buf, base);
+        assert_eq!(buf.content[0].bg, Color::Reset);
+        assert_eq!(buf.content[1].bg, Color::Rgb(9, 9, 9));
+    }
 
     /// Snapshots carry text only, so we assert a path row's styles here.
     #[test]

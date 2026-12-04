@@ -158,6 +158,8 @@ pub struct UiConfig {
     pub semantic_diff: bool,
     pub show_agent_activity: bool,
     pub avatars: bool,
+    /// Let a translucent terminal show through the base background.
+    pub transparent_bg: bool,
 }
 
 impl Default for UiConfig {
@@ -172,6 +174,7 @@ impl Default for UiConfig {
             semantic_diff: true,
             show_agent_activity: true,
             avatars: true,
+            transparent_bg: false,
         }
     }
 }
@@ -574,6 +577,7 @@ struct PartialUi {
     semantic_diff: Option<bool>,
     show_agent_activity: Option<bool>,
     avatars: Option<bool>,
+    transparent_bg: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -793,6 +797,13 @@ fn apply_layer(
         origins,
     );
     set(
+        layer.ui.transparent_bg,
+        &mut config.ui.transparent_bg,
+        "ui.transparent_bg",
+        origin,
+        origins,
+    );
+    set(
         layer.mcp.enabled,
         &mut config.mcp.enabled,
         "mcp.enabled",
@@ -973,7 +984,7 @@ fn apply_cli(cli: &CliOverrides, config: &mut Config, origins: &mut BTreeMap<Str
 }
 
 /// Always listed in the `--dump` origins block; `keys.*` entries follow from the user's config.
-const SCALAR_KEYS: [&str; 23] = [
+const SCALAR_KEYS: [&str; 24] = [
     "ui.theme",
     "ui.context_lines",
     "ui.recent_commits",
@@ -983,6 +994,7 @@ const SCALAR_KEYS: [&str; 23] = [
     "ui.semantic_diff",
     "ui.show_agent_activity",
     "ui.avatars",
+    "ui.transparent_bg",
     "diff.algorithm",
     "diff.indent_heuristic",
     "mcp.enabled",

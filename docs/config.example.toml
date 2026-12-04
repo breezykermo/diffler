@@ -34,6 +34,9 @@
 # Show forge reviewers' avatars on their comments, on terminals with an image
 # protocol (kitty, sixel, iTerm2). Set false to fetch none.
 # avatars = true
+# Let a translucent terminal background show through wherever diffler would
+# paint the theme's base colour. Diff tints, the cursor line and popups stay solid.
+# transparent_bg = false
 
 [diff]
 # The line-diff algorithm: "myers", "minimal" (slower, more minimal myers),
